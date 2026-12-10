@@ -342,7 +342,7 @@ footer{border-top:1px solid var(--border);padding:32px 40px;display:flex;align-i
     <div class="cart-total-row"><span class="cart-total-lbl">Subtotal</span><span class="cart-total-val" id="cartSubtotal">$0.00</span></div>
     <div class="shipping-row"><span>Shipping</span><span id="shippingCost">Calculated at checkout</span></div>
     <div style="display:flex;justify-content:space-between;font-family:'Barlow Condensed',sans-serif;font-size:11px;letter-spacing:1px;color:var(--mist);margin-bottom:4px;">
-      <span>Tax</span><span style="font-size:10px;">Calculated by PayPal at checkout</span>
+      <span>OH Sales Tax</span><span id="cartTax">—</span>
     </div>
     <p class="cart-note">Orders processed every Saturday · Ships the following week</p>
     <button class="btn-checkout" id="checkoutBtn" onclick="openCheckout()" disabled>Proceed to Checkout</button>
@@ -502,13 +502,27 @@ function getShipping(){
   const key=Math.min(qty,14);
   return SHIPPING[key]||23;
 }
+// Ohio sales tax — same rule as the main store: 7.25% default (OH 5.75% +
+// Lawrence County 1.5%), overridable via localStorage 'upOhioTaxRate'.
+// Ohio taxes delivery charges, so shipping is in the taxable base.
+function getTaxRate(){
+  const v=parseFloat(localStorage.getItem('upOhioTaxRate'));
+  return isNaN(v)||v<0?7.25:v;
+}
+function calcOrderTotals(){
+  const sub=cartSubtotal(),ship=getShipping();
+  const tax=Math.round((sub+ship)*getTaxRate())/100;
+  const grand=Math.round((sub+ship+tax)*100)/100;
+  return {sub,ship,tax,grand};
+}
 function updateCartUI(){
-  const qty=cartItemQty(),sub=cartSubtotal(),ship=getShipping(),total=sub+ship;
+  const qty=cartItemQty(),{sub,ship,tax}=calcOrderTotals();
   const cc=document.getElementById("cartCount");
   cc.textContent=qty;cc.classList.add("bump");setTimeout(()=>cc.classList.remove("bump"),200);
   document.getElementById("cartQtyLbl").textContent=`${qty} item${qty!==1?"s":""}`;
   document.getElementById("cartSubtotal").textContent=`$${sub.toFixed(2)}`;
   document.getElementById("shippingCost").textContent=qty>0?`$${ship.toFixed(2)}`:"Calculated at checkout";
+  document.getElementById("cartTax").textContent=qty>0?`$${tax.toFixed(2)}`:"—";
   document.getElementById("checkoutBtn").disabled=qty===0;
   const body=document.getElementById("cartBody");
   if(!cart.length){body.innerHTML=`<div class="cart-empty"><div class="c-empty-icon">🛒</div><div class="c-empty-txt">Your cart is empty</div></div>`;return;}
@@ -542,7 +556,7 @@ function closeCheckout(){document.getElementById("checkoutModal").classList.remo
 document.getElementById("checkoutModal").addEventListener("click",function(e){if(e.target===this)closeCheckout();});
 
 function renderCheckoutForm(){
-  const sub=cartSubtotal(),ship=getShipping(),total=sub+ship;
+  const {sub,ship,tax,grand:total}=calcOrderTotals();
   const rows=cart.map(i=>`<div class="os-row"><span class="os-name">${i.name} · ${i.color} · ${i.size}${i.playerName||i.playerNumber?` · ${i.playerName}${i.playerName&&i.playerNumber?' #':i.playerNumber?'#':''}${i.playerNumber}`:''} ×${i.qty}</span><span class="os-price">$${(i.price*i.qty).toFixed(2)}</span></div>`).join("");
   document.getElementById("checkoutContent").innerHTML=`
     <div class="modal-head"><h3>CHECKOUT</h3><button class="btn-close-m" onclick="closeCheckout()">✕</button></div>
@@ -562,6 +576,7 @@ function renderCheckoutForm(){
         ${rows}
         <div class="os-row"><span class="os-name">Subtotal</span><span class="os-price">$${sub.toFixed(2)}</span></div>
         <div class="os-row"><span class="os-name">Shipping (${cartItemQty()} items)</span><span class="os-price">$${ship.toFixed(2)}</span></div>
+        <div class="os-row"><span class="os-name">OH Sales Tax (${getTaxRate()}%)</span><span class="os-price">$${tax.toFixed(2)}</span></div>
         <div class="os-row total"><span>Total</span><span>$${total.toFixed(2)}</span></div>
       </div>
       <div class="cm-sec">Payment <span class="pp-badge">PayPal</span></div>
@@ -594,7 +609,7 @@ function renderPayPal(total){
     // shows the customer anything — no public link to jump straight to.
     createOrder: async () => {
       if (!validateCustomer()) throw new Error('Please fill in the required fields above.');
-      const sub=cartTotal(), ship=getUPShipping(), grand=sub+ship;
+      const {ship,tax,grand}=calcOrderTotals();
       const orderItems = cart.map(i=>({name:i.name,playerName:i.playerName||'',playerNumber:i.playerNumber||'',size:i.size||'',color:i.color||'',qty:i.qty,salePrice:i.price||0}));
       const res = await fetch(`${PAYPAL_API}/api/paypal/create-order`, {
         method: 'POST',
@@ -610,6 +625,7 @@ function renderPayPal(total){
           order_items: orderItems.map(i=>`${i.name}${i.size?' (Size: '+i.size+')':''}${i.color?', '+i.color:''} x ${i.qty} = $${(i.salePrice*i.qty).toFixed(2)}`).join('\n'),
           items: orderItems.map(i=>({name:i.name,units:i.qty,price:(i.salePrice||0).toFixed(2),color:i.color||'',size:i.size||''})),
           shipping_cost: ship.toFixed(2),
+          tax: tax.toFixed(2),
           total: `$${grand.toFixed(2)}`,
         }),
       });

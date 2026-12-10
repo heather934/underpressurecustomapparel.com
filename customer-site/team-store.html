@@ -927,6 +927,7 @@ body {
     <div class="ts-cart-totals">
       <div class="ts-cart-total-row"><span>Subtotal</span><span id="tsCartSubtotal">$0.00</span></div>
       <div class="ts-cart-total-row"><span>Shipping</span><span id="tsCartShipping">—</span></div>
+      <div class="ts-cart-total-row"><span>OH Sales Tax</span><span id="tsCartTax">—</span></div>
       <div class="ts-cart-total-row grand"><span>Est. Total</span><span id="tsCartTotal">$0.00</span></div>
     </div>
     <button class="ts-checkout-btn" id="tsCheckoutBtn" onclick="openCheckout()" disabled>Proceed to Checkout</button>
@@ -1816,11 +1817,25 @@ function removeFromCart(id) {
 function cartQty()   { return cart.reduce((s,i) => s + i.qty, 0); }
 function cartTotal() { return cart.reduce((s,i) => s + i.unitPrice * i.qty, 0); }
 
+// Ohio sales tax — same rule as the main store (customer-site/index.html):
+// 7.25% default (OH 5.75% + Lawrence County 1.5%), overridable via
+// localStorage 'upOhioTaxRate'. Ohio taxes delivery charges, so shipping
+// is in the taxable base.
+function getTaxRate() {
+  const v = parseFloat(localStorage.getItem('upOhioTaxRate'));
+  return isNaN(v) || v < 0 ? 7.25 : v;
+}
+function calcOrderTotals() {
+  const sub   = cartTotal();
+  const ship  = getShipping(cartQty());
+  const tax   = Math.round((sub + ship) * getTaxRate()) / 100;
+  const grand = Math.round((sub + ship + tax) * 100) / 100;
+  return { sub, ship, tax, grand };
+}
+
 function updateCartUI() {
   const qty   = cartQty();
-  const sub   = cartTotal();
-  const ship  = getShipping(qty);
-  const grand = sub + ship;
+  const { sub, ship, tax, grand } = calcOrderTotals();
 
   const countEl = document.getElementById('tsCartCount');
   if (countEl) { countEl.textContent = qty; countEl.classList.add('bump'); setTimeout(() => countEl.classList.remove('bump'), 200); }
@@ -1833,6 +1848,8 @@ function updateCartUI() {
   const totalEl = document.getElementById('tsCartTotal');
   if (subEl)   subEl.textContent   = `$${sub.toFixed(2)}`;
   if (shipEl)  shipEl.textContent  = qty ? `$${ship.toFixed(2)}` : '—';
+  const taxEl = document.getElementById('tsCartTax');
+  if (taxEl)   taxEl.textContent   = qty ? `$${tax.toFixed(2)}` : '—';
   if (totalEl) totalEl.textContent = `$${grand.toFixed(2)}`;
 
   const btn = document.getElementById('tsCheckoutBtn');
@@ -1879,13 +1896,12 @@ function closeCart() {
 //  CHECKOUT
 // ═══════════════════════════════════════════════════════
 function updateCheckoutTotals() {
-  const qty   = cartQty();
-  const sub   = cartTotal();
-  const ship  = getShipping(qty);
-  const grand = sub + ship;
+  const { ship, tax, grand } = calcOrderTotals();
   const shipEl  = document.getElementById('co-ship-display');
+  const taxEl   = document.getElementById('co-tax-display');
   const totalEl = document.getElementById('co-total-display');
   if (shipEl)  shipEl.textContent  = ship === 0 ? 'FREE' : `$${ship.toFixed(2)}`;
+  if (taxEl)   taxEl.textContent   = `$${tax.toFixed(2)}`;
   if (totalEl) totalEl.textContent = `$${grand.toFixed(2)}`;
   renderPayPal(grand);
 }
@@ -1893,9 +1909,7 @@ function updateCheckoutTotals() {
 function openCheckout() {
   closeCart();
   const qty   = cartQty();
-  const sub   = cartTotal();
-  const ship  = getShipping(qty);
-  const grand = sub + ship;
+  const { sub, ship, tax, grand } = calcOrderTotals();
 
   const rows = cart.map(i => {
     const designs = [i.frontDesignName, i.backDesignName].filter(Boolean).join(' / ');
@@ -1939,6 +1953,7 @@ function openCheckout() {
       ${rows}
       <div class="ts-order-row"><span>Subtotal</span><span>$${sub.toFixed(2)}</span></div>
       <div class="ts-order-row"><span>Shipping</span><span id="co-ship-display">$${ship.toFixed(2)}</span></div>
+      <div class="ts-order-row"><span>OH Sales Tax (${getTaxRate()}%)</span><span id="co-tax-display">$${tax.toFixed(2)}</span></div>
       <div class="ts-order-row total"><span>Total</span><span id="co-total-display">$${grand.toFixed(2)}</span></div>
       <div class="ts-section-lbl">Payment</div>
       <div id="co-paypal"></div>
@@ -2009,7 +2024,7 @@ function renderPayPal(amount) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          amount: parseFloat(amount).toFixed(2),
+          amount: calcOrderTotals().grand.toFixed(2),
           currency: 'USD',
           store_name: teamData?.name || 'Team Store',
           customer_name: `${v('co-first')} ${v('co-last')}`,
@@ -2021,7 +2036,8 @@ function renderPayPal(amount) {
           items: structuredItems,
           shipping_method: document.getElementById('co-ship-method')?.options[document.getElementById('co-ship-method')?.selectedIndex]?.text || '',
           shipping_cost: getShipping(cartQty()).toFixed(2),
-          total: `$${(cartTotal() + getShipping(cartQty())).toFixed(2)}`,
+          tax: calcOrderTotals().tax.toFixed(2),
+          total: `$${calcOrderTotals().grand.toFixed(2)}`,
         }),
       });
       const data = await res.json();
@@ -2115,8 +2131,9 @@ async function sendOrderEmail(details) {
   const customerPhone   = v('co-phone');
   const shippingAddress = `${v('co-addr')}, ${v('co-city')}, ${v('co-state')} ${v('co-zip')}`;
   const shippingMethod  = document.getElementById('co-ship-method')?.options[document.getElementById('co-ship-method')?.selectedIndex]?.text || '';
-  const shippingCost    = getShipping(cartQty());
-  const orderTotal      = `$${(cartTotal()+shippingCost).toFixed(2)}`;
+  const totals          = calcOrderTotals();
+  const shippingCost    = totals.ship;
+  const orderTotal      = `$${totals.grand.toFixed(2)}`;
   // EmailJS's "New Order Made" template (Erin's copy) uses its own e-commerce
   // shape: top-level {{name}}/{{order_id}}, an {{#orders}} loop needing
   // {{image_url}}/{{name}}/{{units}}/{{price}} plus customer_email/customer_phone/
@@ -2147,7 +2164,7 @@ async function sendOrderEmail(details) {
   const sharedParams = {
     name:             customerName,
     orders,
-    cost:             { shipping: shippingCost.toFixed(2), tax: '0.00', total: (cartTotal()+shippingCost).toFixed(2) },
+    cost:             { shipping: shippingCost.toFixed(2), tax: totals.tax.toFixed(2), total: totals.grand.toFixed(2) },
     store_name:       teamData?.name || 'Team Store',
     customer_name:    customerName,
     email:            customerEmail,
