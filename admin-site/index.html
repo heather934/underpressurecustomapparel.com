@@ -2654,7 +2654,6 @@ input.has-error:focus,select.has-error:focus,textarea.has-error:focus{border-col
       <span class="cart-total-lbl">Subtotal</span>
       <span class="cart-total-val" id="cartSubtotal">$0.00</span>
     </div>
-    <p class="cart-note">Custom items ship in 7–10 business days after order is placed.</p>
     <button class="btn-checkout" id="checkoutBtn" onclick="openCheckout()" disabled>Proceed to Checkout</button>
   </div>
 </div>
@@ -3066,7 +3065,7 @@ function showOrderSuccess(details){
     <div class="success-screen">
       <div class="suc-icon">🎉</div>
       <div class="suc-title">ORDER CONFIRMED!</div>
-      <div class="suc-text">Thank you, ${customerInfo.first}!<br>Order ID: <strong>${details.id||"N/A"}</strong><br><br>Your custom items ship in 7–10 business days.<br>Confirmation sent to <strong>${customerInfo.email}</strong>.</div>
+      <div class="suc-text">Thank you, ${customerInfo.first}!<br>Order ID: <strong>${details.id||"N/A"}</strong><br><br>Confirmation sent to <strong>${customerInfo.email}</strong>.</div>
       <button class="btn-suc" onclick="closeCheckout()">Continue Shopping</button>
     </div>`;
 }

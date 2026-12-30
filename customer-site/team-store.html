@@ -931,7 +931,6 @@ body {
       <div class="ts-cart-total-row grand"><span>Est. Total</span><span id="tsCartTotal">$0.00</span></div>
     </div>
     <button class="ts-checkout-btn" id="tsCheckoutBtn" onclick="openCheckout()" disabled>Proceed to Checkout</button>
-    <div class="ts-cart-note">Custom items ship in 7–10 business days.</div>
   </div>
 </div>
 
@@ -2107,8 +2106,7 @@ function showSuccess() {
       <div class="ts-success-title">Order Placed!</div>
       <div class="ts-success-msg">
         Thank you${lastOrderFirstName ? ', ' + escHtml(lastOrderFirstName) : ''}! Your order has been received.<br>
-        You'll receive a confirmation email from Erin shortly.<br><br>
-        Custom items ship in 7–10 business days.
+        You'll receive a confirmation email from Erin shortly.
       </div>
       <button class="ts-submit-btn" onclick="closeCheckout()" style="max-width:200px;">Continue Shopping</button>
     </div>`;
