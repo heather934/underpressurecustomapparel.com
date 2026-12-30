@@ -2654,7 +2654,6 @@ input.has-error:focus,select.has-error:focus,textarea.has-error:focus{border-col
       <span class="cart-total-lbl">Subtotal</span>
       <span class="cart-total-val" id="cartSubtotal">$0.00</span>
     </div>
-    <p class="cart-note">Custom items ship in 7–10 business days after order is placed.</p>
     <button class="btn-checkout" id="checkoutBtn" onclick="openCheckout()" disabled>Proceed to Checkout</button>
   </div>
 </div>
@@ -3066,7 +3065,7 @@ function showOrderSuccess(details){
     <div class="success-screen">
       <div class="suc-icon">🎉</div>
       <div class="suc-title">ORDER CONFIRMED!</div>
-      <div class="suc-text">Thank you, ${customerInfo.first}!<br>Order ID: <strong>${details.id||"N/A"}</strong><br><br>Your custom items ship in 7–10 business days.<br>Confirmation sent to <strong>${customerInfo.email}</strong>.</div>
+      <div class="suc-text">Thank you, ${customerInfo.first}!<br>Order ID: <strong>${details.id||"N/A"}</strong><br><br>Confirmation sent to <strong>${customerInfo.email}</strong>.</div>
       <button class="btn-suc" onclick="closeCheckout()">Continue Shopping</button>
     </div>`;
 }
@@ -3742,6 +3741,7 @@ const TM_PRODUCT_CATALOG = [
   { type:'longsleeve',  icon:'👕', label:'Long Sleeve Tee',       category:'tops',    defaultPrice:'$22–$26' },
   { type:'jersey',      icon:'🏃', label:'Jersey',                category:'tops',    defaultPrice:'$24–$30', placeholder:true },
   { type:'jacket',      icon:'🧤', label:'Batting Jacket',        category:'tops',    defaultPrice:'$38–$48', placeholder:true },
+  { type:'compression', icon:'🎽', label:'Compression Shirt',     category:'tops',    defaultPrice:'$22–$28', placeholder:true },
   // ── Fleece ────────────────────────────────────────
   { type:'hoodie',      icon:'🧥', label:'Hoodie',                category:'fleece',  defaultPrice:'$30–$36' },
   { type:'crewneck',    icon:'🧥', label:'Crew Neck Sweatshirt',  category:'fleece',  defaultPrice:'$28–$34' },
@@ -3758,6 +3758,8 @@ const TM_PRODUCT_CATALOG = [
   { type:'hat',         icon:'🧢', label:'Hat / Cap',             category:'extras',  defaultPrice:'$22–$28', simpleDisplay:true },
   { type:'bag',         icon:'🎒', label:'Bag / Backpack',        category:'extras',  defaultPrice:'$28–$36', placeholder:true },
   { type:'misc',        icon:'📦', label:'Miscellaneous Item',    category:'extras',  defaultPrice:'$10–$25', placeholder:true },
+  // ── Sets ──────────────────────────────────────────
+  { type:'tracksuit',   icon:'🏃', label:'Track Suit',            category:'sets',    defaultPrice:'$48–$65', placeholder:true },
   // ── Stickers ──────────────────────────────────────
   { type:'sticker',     icon:'🏷️', label:'Sticker',               category:'stickers', defaultPrice:'$3–$5', simpleDisplay:true },
   // ── Digital ───────────────────────────────────────
@@ -3779,6 +3781,7 @@ const CATEGORY_LABELS = {
   tanks:    'Tanks',
   bottoms:  'Bottoms',
   extras:   'Extras',
+  sets:     'Sets & Suits',
   stickers: 'Stickers',
 };
 
